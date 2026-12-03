@@ -66,3 +66,21 @@ Each entry: the choice, the alternatives, why, and the trade-off.
 - **Alternatives:** smaller English-only model; full 8192-token context.
 - **Why:** bge-m3 is the model the brief asks for. Chunks are at most about 2,000 characters (about 500 tokens), so 512 covers almost everything and keeps memory low on 8 GB. Mixing vectors from two models in one index silently ruins retrieval, so it fails loudly instead.
 - **Trade-off:** the few recitals longer than 512 tokens are truncated for embedding (BM25 still sees all of the text).
+
+## D12. Two independent ACL checks, built to fail closed
+- **Choice:** (1) the retrieval filter (`matters_for` -> Chroma `where` + per-set BM25) and (2) a `post_check` right before generation that re-tests every chunk with a separate function (`can_see`). Anything the second check drops is logged as a warning and recorded in the audit log.
+- **Alternatives:** filter only inside retrieval; filter only afterwards.
+- **Why:** filtering only afterwards leaks through ranking and scores; filtering only inside retrieval puts all trust in one code path (a refactor of the `where` clause could silently open the wall). Two checks that do not share code mean one bug is not enough. A test replaces the retriever with one that ignores the filter and proves that the post-check still stops the leak.
+- **Trade-off:** a few lines of duplicated logic. Everything fails closed: unknown user, unknown matter or empty matter id means no access.
+
+## D13. One "not found" message for every cause
+- **Choice:** the user always gets `Not found in the documents you can access.`, whether nothing matched, the relevance threshold rejected everything, or the only relevant documents are restricted. An unknown user gets the same message. Restricted chunk ids exist only in the audit log (`acl_drops`), never in the response object the UI renders.
+- **Alternatives:** "no access to this matter" messages (helpful, but they confirm that the matter exists).
+- **Why:** the brief is explicit that a user must not learn that a restricted document exists. Telling someone "this is restricted" is itself the leak.
+- **Trade-off:** a legitimate user who is simply missing a grant gets no hint why; they have to ask the matter partner. That is the correct behaviour for an ethical wall.
+
+## D14. The audit log records failures, and the retriever is thread-safe
+- **Choice:** one JSONL line per question with user, question, mode, retrieved and cited chunk ids, latency per stage, model, ACL drops, outcome (`answered`, `not_found`, `error`) and the error class. Writes are serialised with a lock. The BM25 cache and the query encoder are locked too.
+- **Alternatives:** log only successes; rely on the OS for append atomicity.
+- **Why:** errors (including attempts by unknown users) are exactly what an auditor wants to see. The Streamlit app and the M5 load test (10 concurrent users) call the same retriever from several threads.
+- **Trade-off:** the encoder lock means concurrent queries are embedded one at a time. Query embedding is a few milliseconds, and it avoids GPU contention; generation is the real bottleneck.

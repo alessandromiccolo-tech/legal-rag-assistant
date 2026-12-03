@@ -1,0 +1,15 @@
+# Access control ("ethical walls"). Public EU law is visible to every user.
+# A user sees a private matter only if it is listed here. "*" = every matter (partners).
+users:
+  partner_all:
+    description: Partner with access to all client matters
+    matters: ["*"]
+  assoc_acme:
+    description: Associate staffed on the Acme Robotics matter only
+    matters: ["MATTER-001"]
+  assoc_nordbank:
+    description: Associate staffed on the Nordbank matter only
+    matters: ["MATTER-002"]
+  public_user:
+    description: Reader of public law only
+    matters: []

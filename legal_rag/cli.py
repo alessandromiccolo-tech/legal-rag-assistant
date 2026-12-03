@@ -54,18 +54,20 @@ def ingest(
 @app.command()
 def ask(
     question: str,
+    user: str = typer.Option("public_user", help="Who is asking (see acl.yaml)"),
     mode: str = typer.Option("hybrid", help="bm25 | dense | hybrid | hybrid_rerank"),
     k: int = typer.Option(5, help="How many chunks to show"),
-    matter: list[str] = typer.Option(
-        [], help="Dev only until access control lands (M3): extra matter ids to search"
-    ),
 ) -> None:
-    """Retrieve the most relevant chunks (retrieval only for now; answers come in M4)."""
+    """Retrieve the most relevant chunks the user may see (answers come in M4)."""
+    from legal_rag.acl import NOT_FOUND, Acl, UnknownUserError
+    from legal_rag.audit import AuditLog
     from legal_rag.config import get_settings
     from legal_rag.embedding import CrossEncoderReranker, make_embedder
-    from legal_rag.retrieve import Retriever, apply_threshold
+    from legal_rag.pipeline import retrieve_for_user
+    from legal_rag.retrieve import Retriever
 
     s = get_settings()
+    acl = Acl.load(s.acl_file)
     embedder = make_embedder(s.embed_model, s.embed_batch_size)
     reranker = CrossEncoderReranker(s.rerank_model) if mode == "hybrid_rerank" else None
     r = Retriever.open(
@@ -76,14 +78,17 @@ def ask(
         candidate_k=s.candidate_k,
         rerank_top=s.rerank_top,
     )
-    matters = frozenset({"public", *matter})  # safe by default: public law only
-    t0 = time.perf_counter()
-    hits = apply_threshold(r.search(question, mode, k, matters), mode, s.thresholds)
-    ms = (time.perf_counter() - t0) * 1000
-    if not hits:
-        typer.echo("Not found in the documents you can access.")
+    try:
+        res = retrieve_for_user(
+            r, acl, user, question, mode, k, s.thresholds, AuditLog(s.audit_log), s.llm_model
+        )
+    except UnknownUserError:
+        typer.echo(NOT_FOUND)
+        raise typer.Exit(1) from None
+    if not res.found:
+        typer.echo(NOT_FOUND)
         return
-    for i, h in enumerate(hits, 1):
+    for i, h in enumerate(res.hits, 1):
         extra = " ".join(
             f"{n}={v:.3f}"
             for n, v in [
@@ -95,7 +100,7 @@ def ask(
         )
         typer.echo(f"\n[{i}] {h.chunk.label}  score={h.score:.4f} {extra}")
         typer.echo("    " + h.chunk.body[:400].replace("\n", "\n    "))
-    typer.echo(f"\n{ms:.0f} ms")
+    typer.echo(f"\n{res.latency_ms['total']:.0f} ms")
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -71,6 +72,8 @@ class Retriever:
         self.rrf_k = rrf_k
         self.candidate_k = candidate_k
         self.rerank_top = rerank_top
+        self._lock = threading.Lock()  # guards the BM25 cache
+        self._encode_lock = threading.Lock()  # one query at a time on the GPU
         self._bm25_cache: dict[frozenset[str] | None, tuple[BM25Okapi, list[Chunk]]] = {}
 
     @classmethod
@@ -83,11 +86,12 @@ class Retriever:
     def _bm25_for(self, matters: frozenset[str] | None) -> tuple[BM25Okapi, list[Chunk]]:
         # BM25 is built over the *allowed* chunks only. Document-frequency statistics of the
         # whole corpus would otherwise influence scores of allowed documents (DECISIONS.md D9).
-        if matters not in self._bm25_cache:
-            pool = [c for c in self.chunks if matters is None or c.matter_id in matters]
-            tokens = [tokenize(c.text) for c in pool]
-            self._bm25_cache[matters] = (BM25Okapi(tokens) if pool else None, pool)  # type: ignore[assignment]
-        return self._bm25_cache[matters]
+        with self._lock:
+            if matters not in self._bm25_cache:
+                pool = [c for c in self.chunks if matters is None or c.matter_id in matters]
+                tokens = [tokenize(c.text) for c in pool]
+                self._bm25_cache[matters] = (BM25Okapi(tokens) if pool else None, pool)  # type: ignore[assignment]
+            return self._bm25_cache[matters]
 
     def bm25_search(self, query: str, k: int, matters: frozenset[str] | None = None) -> list[Hit]:
         bm25, pool = self._bm25_for(matters)
@@ -102,11 +106,15 @@ class Retriever:
         ]
 
     # -- dense ------------------------------------------------------------------------------
+    def _encode_query(self, query: str) -> np.ndarray:
+        with self._encode_lock:
+            return self.embedder.encode([query])[0]
+
     def _where(self, matters: frozenset[str] | None) -> dict | None:
         return None if matters is None else {"matter_id": {"$in": sorted(matters)}}
 
     def dense_search(self, query: str, k: int, matters: frozenset[str] | None = None) -> list[Hit]:
-        qv = self.embedder.encode([query])[0]
+        qv = self._encode_query(query)
         if matters is not None and not matters:
             return []
         res = self.col.query(
@@ -122,7 +130,7 @@ class Retriever:
         """Cosine similarity of the query to specific chunks (so BM25-only hits get one too)."""
         if not ids:
             return {}
-        qv = self.embedder.encode([query])[0]
+        qv = self._encode_query(query)
         got = self.col.get(ids=ids, include=["embeddings"])
         return {
             cid: float(np.dot(qv, np.asarray(emb)))
