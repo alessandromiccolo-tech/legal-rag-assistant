@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     rrf_k: int = 60
     top_k: int = 10
+    context_k: int = 6  # chunks handed to the LLM as numbered sources
     candidate_k: int = 50  # per-retriever depth that feeds fusion
     rerank_top: int = 30  # how many fused candidates the reranker re-scores
     embed_batch_size: int = 16

@@ -84,3 +84,27 @@ Each entry: the choice, the alternatives, why, and the trade-off.
 - **Alternatives:** log only successes; rely on the OS for append atomicity.
 - **Why:** errors (including attempts by unknown users) are exactly what an auditor wants to see. The Streamlit app and the M5 load test (10 concurrent users) call the same retriever from several threads.
 - **Trade-off:** the encoder lock means concurrent queries are embedded one at a time. Query embedding is a few milliseconds, and it avoids GPU contention; generation is the real bottleneck.
+
+## D15. Local LLM through Ollama with the model's "thinking" off, temperature 0, bounded retries
+- **Choice:** `qwen3:8b` via Ollama's `/api/chat` with `think: false`, `temperature: 0`, an 8,192-token context, a request timeout and 3 attempts with exponential backoff on connection errors, timeouts, 429 and 5xx (not on other 4xx). Anthropic and OpenAI providers exist behind `LEGAL_RAG_LLM_PROVIDER` and their API-key variables; they use plain HTTPS calls, add no dependency, and have only been exercised with mocked HTTP in the tests (no key was used).
+- **Alternatives:** leave thinking on; stream tokens; use an SDK per provider.
+- **Why:** with thinking on, a reasoning model spends seconds producing hidden text that we would discard, and it can leak `<think>` blocks into the answer. Temperature 0 makes eval runs repeatable. Failing 4xx immediately avoids hammering a server that has rejected the request.
+- **Trade-off:** no thinking means slightly less careful reasoning on multi-step questions. A cold first call takes about 40 s while the model loads into VRAM.
+
+## D16. The model may refuse with a token; every refusal becomes the same "not found"
+- **Choice:** the prompt tells the model to answer exactly `INSUFFICIENT_SOURCES` when the sources do not contain the answer. The application turns that into the standard not-found message and records outcome `not_found`.
+- **Alternatives:** let the model write its own refusal text.
+- **Why:** free-text refusals vary and may mention what the sources are; a token is easy to detect and keeps the user-facing message identical to every other not-found case (D13).
+- **Trade-off:** a model that ignores the instruction and rambles will not be caught by this.
+
+## D17. The citation validator is a tripwire, and it has a known blind spot
+- **Choice:** it checks that every `[n]` maps to a source we supplied, and flags sentences that look like legal claims (modal verbs, rights, penalties, amounts, deadlines, article references) but carry no marker. Problems are reported to the user, never hidden or silently repaired.
+- **Alternatives:** an NLI/LLM check that each sentence is entailed by its cited source.
+- **Why:** it is cheap, deterministic and runs on every answer. An entailment check is the right next step but costs another model call per sentence; the eval's LLM judge covers it offline instead.
+- **Known failure (seen in a manual run):** asked for the maximum fine for prohibited AI practices, the model correctly cited Art. 99(3) (EUR 35 million / 7 %) but also added "up to EUR 1,500,000" from Art. 100(2), which is the fine regime for Union institutions. Both citations exist, so the validator passes it. It will go into the golden set and RESULTS.md as a groundedness failure.
+- **Trade-off:** the heuristic misses claims phrased without trigger words and can flag harmless sentences.
+
+## D18. Last ACL gate sits on the exact chunks that go into the prompt
+- **Choice:** `answer_question` re-runs `post_check` on the final list right before building the prompt, in addition to the check at the end of retrieval.
+- **Why:** the brief asks for a second check "right before generation". Putting it on the very list that is formatted into the prompt means no later code change in between can reintroduce a restricted chunk. A test with a retriever that ignores the filter shows restricted text never appears in the prompt.
+- **Trade-off:** a second, cheap pass over at most six chunks.

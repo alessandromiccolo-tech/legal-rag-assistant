@@ -56,14 +56,16 @@ def ask(
     question: str,
     user: str = typer.Option("public_user", help="Who is asking (see acl.yaml)"),
     mode: str = typer.Option("hybrid", help="bm25 | dense | hybrid | hybrid_rerank"),
-    k: int = typer.Option(5, help="How many chunks to show"),
+    k: int = typer.Option(6, help="How many chunks to use as sources"),
+    retrieval_only: bool = typer.Option(False, help="Print the retrieved chunks, skip the LLM"),
 ) -> None:
-    """Retrieve the most relevant chunks the user may see (answers come in M4)."""
+    """Answer a question from the documents the user may see, with citations."""
     from legal_rag.acl import NOT_FOUND, Acl, UnknownUserError
     from legal_rag.audit import AuditLog
     from legal_rag.config import get_settings
     from legal_rag.embedding import CrossEncoderReranker, make_embedder
-    from legal_rag.pipeline import retrieve_for_user
+    from legal_rag.generate import LLMError, make_llm
+    from legal_rag.pipeline import answer_question, retrieve_for_user
     from legal_rag.retrieve import Retriever
 
     s = get_settings()
@@ -78,29 +80,50 @@ def ask(
         candidate_k=s.candidate_k,
         rerank_top=s.rerank_top,
     )
+    audit = AuditLog(s.audit_log)
     try:
-        res = retrieve_for_user(
-            r, acl, user, question, mode, k, s.thresholds, AuditLog(s.audit_log), s.llm_model
-        )
+        if retrieval_only:
+            res = retrieve_for_user(r, acl, user, question, mode, k, s.thresholds, audit)
+            if not res.found:
+                typer.echo(NOT_FOUND)
+                return
+            for i, h in enumerate(res.hits, 1):
+                extra = " ".join(
+                    f"{n}={v:.3f}"
+                    for n, v in [
+                        ("bm25", h.bm25_score),
+                        ("dense", h.dense_score),
+                        ("rerank", h.rerank_score),
+                    ]
+                    if v is not None
+                )
+                typer.echo(f"\n[{i}] {h.chunk.label}  score={h.score:.4f} {extra}")
+                typer.echo("    " + h.chunk.body[:400].replace("\n", "\n    "))
+            typer.echo(f"\n{res.latency_ms['total']:.0f} ms")
+            return
+        llm = make_llm(s.llm_provider, s.llm_model, s.ollama_url, s.llm_timeout_s, s.llm_retries)
+        out = answer_question(r, acl, llm, user, question, mode, k, s.thresholds, audit)
     except UnknownUserError:
         typer.echo(NOT_FOUND)
         raise typer.Exit(1) from None
-    if not res.found:
+    except LLMError as e:
+        typer.echo(f"The language model is unavailable: {e}", err=True)
+        raise typer.Exit(2) from None
+
+    if out.outcome == "not_found":
         typer.echo(NOT_FOUND)
         return
-    for i, h in enumerate(res.hits, 1):
-        extra = " ".join(
-            f"{n}={v:.3f}"
-            for n, v in [
-                ("bm25", h.bm25_score),
-                ("dense", h.dense_score),
-                ("rerank", h.rerank_score),
-            ]
-            if v is not None
-        )
-        typer.echo(f"\n[{i}] {h.chunk.label}  score={h.score:.4f} {extra}")
-        typer.echo("    " + h.chunk.body[:400].replace("\n", "\n    "))
-    typer.echo(f"\n{res.latency_ms['total']:.0f} ms")
+    typer.echo(out.answer)
+    typer.echo("\nSources:")
+    for c in out.report.citations:
+        typer.echo(f"  [{c.n}] {c.label} - {c.title}\n      {c.url}")
+    if out.report.invalid:
+        typer.echo(f"\n! Citations to non-existent sources: {out.report.invalid}")
+    for sent in out.report.uncited_claims:
+        typer.echo(f"\n! Claim without citation: {sent}")
+    typer.echo(f"\n{out.disclaimer}")
+    stages = " ".join(f"{k_}={v:.0f}" for k_, v in out.latency_ms.items())
+    typer.echo(f"[{out.model}] ms: {stages}")
 
 
 if __name__ == "__main__":

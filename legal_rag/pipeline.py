@@ -7,6 +7,14 @@ from dataclasses import dataclass, field
 
 from legal_rag.acl import NOT_FOUND, Acl
 from legal_rag.audit import AuditLog
+from legal_rag.citations import CitationReport, validate
+from legal_rag.generate import (
+    DISCLAIMER,
+    LLM,
+    SYSTEM_PROMPT,
+    LLMError,
+    build_user_prompt,
+)
 from legal_rag.retrieve import Hit, Retriever, apply_threshold
 
 
@@ -81,3 +89,85 @@ def retrieve_for_user(
             outcome="answered" if hits else "not_found",
         )  # fmt: skip
     return result
+
+
+@dataclass
+class AnswerResult:
+    user: str
+    question: str
+    mode: str
+    outcome: str  # answered | not_found
+    answer: str | None  # None when not found
+    report: CitationReport
+    sources: list[Hit]  # exactly what the model saw, numbered 1..n in this order
+    acl_drops: list[str]
+    latency_ms: dict[str, float]
+    model: str
+
+    @property
+    def message(self) -> str | None:
+        return NOT_FOUND if self.outcome == "not_found" else None
+
+    @property
+    def disclaimer(self) -> str | None:
+        return DISCLAIMER if self.outcome == "answered" else None
+
+
+def answer_question(
+    retriever: Retriever,
+    acl: Acl,
+    llm: LLM,
+    user_id: str,
+    question: str,
+    mode: str = "hybrid",
+    context_k: int = 6,
+    thresholds: dict[str, float] | None = None,
+    audit: AuditLog | None = None,
+) -> AnswerResult:
+    t0 = time.perf_counter()
+    res = retrieve_for_user(retriever, acl, user_id, question, mode, context_k, thresholds)
+    lat = dict(res.latency_ms)
+    drops = list(res.acl_drops)
+
+    def finish(outcome, answer, report, hits, error=None) -> AnswerResult:
+        lat["total"] = (time.perf_counter() - t0) * 1000
+        if audit:
+            audit.write(
+                user=user_id, question=question, mode=mode,
+                retrieved=[h.chunk.chunk_id for h in res.hits], cited=report.cited_chunk_ids,
+                latency_ms=lat, model=llm.name, acl_drops=drops,
+                outcome="error" if error else outcome, error=error,
+            )  # fmt: skip
+        return AnswerResult(
+            user_id, question, mode, outcome, answer, report, hits, drops, lat, llm.name
+        )
+
+    if not res.hits:
+        return finish("not_found", None, CitationReport(), [])
+
+    # The gate right before generation: only chunks this user may see are put in the prompt.
+    allowed, dropped = acl.post_check(user_id, [h.chunk for h in res.hits])
+    drops += [c.chunk_id for c in dropped]
+    ok = {c.chunk_id for c in allowed}
+    hits = [h for h in res.hits if h.chunk.chunk_id in ok]
+    if not hits:
+        return finish("not_found", None, CitationReport(), [])
+    chunks = [h.chunk for h in hits]
+
+    t = time.perf_counter()
+    try:
+        text = llm.generate(SYSTEM_PROMPT, build_user_prompt(question, chunks))
+        if not text.strip():
+            raise LLMError("empty response from the model")
+    except Exception as e:
+        lat["generate"] = (time.perf_counter() - t) * 1000
+        finish("error", None, CitationReport(), hits, error=type(e).__name__)
+        raise
+    lat["generate"] = (time.perf_counter() - t) * 1000
+
+    t = time.perf_counter()
+    report = validate(text, chunks)
+    lat["citations"] = (time.perf_counter() - t) * 1000
+    if report.refused:
+        return finish("not_found", None, report, [])
+    return finish("answered", text, report, hits)
