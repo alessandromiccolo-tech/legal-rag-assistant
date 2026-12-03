@@ -1,10 +1,22 @@
 """Settings, overridable through environment variables (prefix LEGAL_RAG_)."""
 
+import json
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parent.parent
+THRESHOLDS_FILE = ROOT / "eval" / "thresholds.json"
+
+
+def _default_thresholds() -> dict[str, float]:
+    """Calibrated relevance thresholds (written by `legal-rag eval --calibrate`), if present."""
+    if THRESHOLDS_FILE.exists():
+        return {
+            k: float(v) for k, v in json.loads(THRESHOLDS_FILE.read_text())["thresholds"].items()
+        }
+    return {}
 
 
 class Settings(BaseSettings):
@@ -32,7 +44,8 @@ class Settings(BaseSettings):
     embed_batch_size: int = 16
     # Relevance thresholds per retrieval mode. Empty = disabled. They are calibrated on the
     # eval set's unanswerable questions (M5); no value is guessed here.
-    thresholds: dict[str, float] = {}
+    thresholds: dict[str, float] = Field(default_factory=_default_thresholds)
+    judge_model: str = "qwen3:8b"  # LLM-as-judge for the eval (see eval/RESULTS.md for bias)
 
 
 def get_settings() -> Settings:

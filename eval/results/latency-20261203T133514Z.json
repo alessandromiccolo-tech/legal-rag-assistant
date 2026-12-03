@@ -1,0 +1,96 @@
+{
+ "timestamp": "20261203T133514Z",
+ "n_questions": 60,
+ "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+ "note": "LLM unloaded; one warm-up pass, then one measured pass; user=public_user; thresholds off",
+ "modes": {
+  "bm25": {
+   "acl_filter": {
+    "p50": 0.1,
+    "p95": 0.2
+   },
+   "retrieve": {
+    "p50": 4.7,
+    "p95": 7.9
+   },
+   "threshold": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "acl_post_check": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "total": {
+    "p50": 4.8,
+    "p95": 8.0
+   }
+  },
+  "dense": {
+   "acl_filter": {
+    "p50": 0.2,
+    "p95": 0.2
+   },
+   "retrieve": {
+    "p50": 36.5,
+    "p95": 41.5
+   },
+   "threshold": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "acl_post_check": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "total": {
+    "p50": 36.7,
+    "p95": 41.7
+   }
+  },
+  "hybrid": {
+   "acl_filter": {
+    "p50": 0.1,
+    "p95": 0.2
+   },
+   "retrieve": {
+    "p50": 74.5,
+    "p95": 93.9
+   },
+   "threshold": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "acl_post_check": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "total": {
+    "p50": 74.7,
+    "p95": 94.1
+   }
+  },
+  "hybrid_rerank": {
+   "acl_filter": {
+    "p50": 0.1,
+    "p95": 0.2
+   },
+   "retrieve": {
+    "p50": 1206.2,
+    "p95": 1355.7
+   },
+   "threshold": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "acl_post_check": {
+    "p50": 0.0,
+    "p95": 0.0
+   },
+   "total": {
+    "p50": 1206.3,
+    "p95": 1355.9
+   }
+  }
+ }
+}

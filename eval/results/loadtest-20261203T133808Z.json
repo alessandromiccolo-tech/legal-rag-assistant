@@ -1,0 +1,17 @@
+{
+ "concurrent_users": 10,
+ "questions_per_user": 10,
+ "requests": 100,
+ "completed": 100,
+ "answered": 44,
+ "not_found": 56,
+ "leaks": [],
+ "errors": [],
+ "wall_s": 138.2,
+ "latency_ms": {
+  "p50": 1159.8,
+  "p95": 25784.4
+ },
+ "timestamp": "20261203T133808Z",
+ "generator": "ollama:qwen3:8b"
+}

@@ -1,0 +1,81 @@
+{
+  "note": "5th percentile of best relevance among answerable golden questions; in-sample, see eval/RESULTS.md",
+  "embed_model": "BAAI/bge-m3",
+  "rerank_model": "BAAI/bge-reranker-v2-m3",
+  "thresholds": {
+    "bm25": 15.78,
+    "dense": 0.64,
+    "hybrid": 0.64,
+    "hybrid_rerank": 0.802
+  },
+  "calibration": {
+    "bm25": {
+      "threshold": 15.78,
+      "answerable_n": 58,
+      "unanswerable_n": 10,
+      "unanswerable_caught": 8,
+      "answerable_refused": 3,
+      "answerable_best_p5_p50_p95": [
+        15.781,
+        27.861,
+        49.074
+      ],
+      "unanswerable_best_min_median_max": [
+        8.352,
+        12.194,
+        19.569
+      ]
+    },
+    "dense": {
+      "threshold": 0.64,
+      "answerable_n": 58,
+      "unanswerable_n": 10,
+      "unanswerable_caught": 10,
+      "answerable_refused": 2,
+      "answerable_best_p5_p50_p95": [
+        0.64,
+        0.726,
+        0.798
+      ],
+      "unanswerable_best_min_median_max": [
+        0.467,
+        0.504,
+        0.569
+      ]
+    },
+    "hybrid": {
+      "threshold": 0.64,
+      "answerable_n": 58,
+      "unanswerable_n": 10,
+      "unanswerable_caught": 10,
+      "answerable_refused": 2,
+      "answerable_best_p5_p50_p95": [
+        0.64,
+        0.726,
+        0.798
+      ],
+      "unanswerable_best_min_median_max": [
+        0.467,
+        0.504,
+        0.569
+      ]
+    },
+    "hybrid_rerank": {
+      "threshold": 0.802,
+      "answerable_n": 58,
+      "unanswerable_n": 10,
+      "unanswerable_caught": 10,
+      "answerable_refused": 3,
+      "answerable_best_p5_p50_p95": [
+        0.803,
+        0.998,
+        1.0
+      ],
+      "unanswerable_best_min_median_max": [
+        0.0,
+        0.003,
+        0.131
+      ]
+    }
+  }
+}

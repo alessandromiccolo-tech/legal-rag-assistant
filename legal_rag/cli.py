@@ -126,5 +126,23 @@ def ask(
     typer.echo(f"[{out.model}] ms: {stages}")
 
 
+@app.command("eval")
+def eval_cmd(
+    mode: str = typer.Option("all", help="all | bm25 | dense | hybrid | hybrid_rerank"),
+    calibrate: bool = typer.Option(False, help="Only (re)calibrate the relevance thresholds"),
+    no_generation: bool = typer.Option(False, help="Retrieval metrics only (no LLM, fast)"),
+    no_judge: bool = typer.Option(False, help="Skip the LLM-as-judge"),
+) -> None:
+    """Run the evaluation on eval/golden.jsonl and save raw results to eval/results/."""
+    import sys
+
+    from legal_rag.config import ROOT
+
+    sys.path.insert(0, str(ROOT))
+    from eval.run_eval import main as run
+
+    run(mode, calibrate_only=calibrate, no_gen=no_generation, no_judge=no_judge)
+
+
 if __name__ == "__main__":
     app()

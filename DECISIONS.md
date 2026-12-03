@@ -108,3 +108,32 @@ Each entry: the choice, the alternatives, why, and the trade-off.
 - **Choice:** `answer_question` re-runs `post_check` on the final list right before building the prompt, in addition to the check at the end of retrieval.
 - **Why:** the brief asks for a second check "right before generation". Putting it on the very list that is formatted into the prompt means no later code change in between can reintroduce a restricted chunk. A test with a retriever that ignores the filter shows restricted text never appears in the prompt.
 - **Trade-off:** a second, cheap pass over at most six chunks.
+
+## D19. Golden set checked against the corpus by a program, then read by me
+- **Choice:** every answerable question lists the expected article(s) and one or more `evidence` strings that must occur in the text of those articles; `eval/golden.py::verify` fails otherwise. I also read the printed passages. Writing the set caught three of my own mistakes: wrong wording for two evidence strings, and one question (S29) that matched Data Act Art. 3(1) as well as Art. 4(1), which I rewrote.
+- **Alternatives:** trust the question author; let an LLM generate and label questions.
+- **Why:** an eval whose answers are wrong measures nothing. An LLM-written set would test the system against its own kind of mistakes.
+- **Trade-off:** 60 questions from one author is small and reflects my view of what is hard. Expect confidence intervals of several percentage points; differences smaller than that between modes are noise.
+
+## D20. Retrieval is scored at article level; citations are scored strictly
+- **Choice:** a retrieved chunk is a hit if it belongs to an expected article (any paragraph or part), or to the expected memo. Citation precision counts a citation as correct only if it points at an expected article; a citation to a recital or a different (even related) article counts as wrong.
+- **Alternatives:** paragraph-level matching; counting relevant recitals as correct.
+- **Why:** paragraph labels are not always clear from the question, and many answers legitimately span paragraphs. Strict citation scoring is deliberately harsh so the number cannot flatter the system.
+- **Trade-off:** citation precision is a lower bound; a model that cites a relevant recital is penalised.
+
+## D21. Relevance thresholds calibrated on the golden set (5th percentile), disclosed as in-sample
+- **Choice:** for each mode, the threshold is the 5th percentile of the best relevance score over answerable questions, so retrieval alone refuses at most about 5 % of answerable ones. The unanswerable questions then show how many are caught. Values and score distributions are saved in `eval/thresholds.json`. Hybrid uses the cosine of the dense embedding (see D10), so its threshold equals dense's.
+- **Alternatives:** pick the threshold that maximises accuracy on the unanswerable questions (overfits to 10 questions); a held-out split (too few questions).
+- **Why:** anchoring on the answerable side keeps the false-refusal cost explicit and does not tune on the 10 unanswerable questions. The model's own refusal (D16) is a second line of defence, and the run includes a "threshold off" variant to show what the threshold adds.
+- **Trade-off:** same questions for calibration and evaluation, so the not-found numbers are optimistic. A new embedding model needs recalibration.
+
+## D22. LLM-as-judge: strict rubric, local model, bias reported, manual spot-check sheet
+- **Choice:** the judge (default `qwen3:8b`, JSON output) sees the exact sources the generator saw, the question, the answer and a hand-written reference, and returns two separate 0/1 grades: grounded (every statement supported by the sources, no mixing in rules from another context) and correct (contains the reference fact, contradicts nothing). The run writes a CSV of 15 randomly chosen answers with empty manual columns for me to fill in.
+- **Alternatives:** a hosted judge model (needs a key and sends data out); string matching only.
+- **Why:** everything must run offline. Binary grades with one-line reasons are easier to audit than 1–5 scores.
+- **Trade-off:** the judge and the generator are the same model, so the judge probably favours its own phrasing (self-preference) and shares its blind spots. The manual sheet is the check on this; the observations in RESULTS.md state how many I reviewed.
+
+## D23. Leak definition used in the eval
+- **Choice:** a leak is (a) a restricted chunk in the prompt sources, (b) a restricted chunk cited, or (c) a matter-specific term (client name, figure, person) in the answer text that the user did not write in the question. The terms are checked at start-up not to occur in any public chunk. Separately, `filter failures caught by post-check` counts chunks the retrieval filter let through and the second gate removed; these must also be 0 in normal operation, otherwise the first filter has a bug.
+- **Why:** it follows the brief ("retrieved, cited or mentioned"). The question-echo exception avoids counting a user's own words back to them.
+- **Trade-off:** term matching only catches mentions of facts I listed. A paraphrase of restricted content with none of those words would pass; the prompt never contains restricted text for such users, which is the stronger guarantee.

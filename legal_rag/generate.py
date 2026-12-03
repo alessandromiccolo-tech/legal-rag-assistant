@@ -86,25 +86,37 @@ def _post_with_retries(
 
 
 class OllamaLLM:
-    def __init__(self, model: str, url: str, timeout: float, retries: int, num_ctx: int = 8192):
+    def __init__(
+        self,
+        model: str,
+        url: str,
+        timeout: float,
+        retries: int,
+        num_ctx: int = 8192,
+        json_mode: bool = False,
+    ):
         self.name = f"ollama:{model}"
         self.model, self.url, self.timeout, self.retries, self.num_ctx = (
             model, url.rstrip("/"), timeout, retries, num_ctx,
         )  # fmt: skip
+        self.json_mode = json_mode
 
     def generate(self, system: str, user: str) -> str:
+        body = {
+            "model": self.model,
+            "stream": False,
+            "think": False,
+            "options": {"temperature": 0, "num_ctx": self.num_ctx},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        }
+        if self.json_mode:
+            body["format"] = "json"
         data = _post_with_retries(
             f"{self.url}/api/chat",
-            json={
-                "model": self.model,
-                "stream": False,
-                "think": False,
-                "options": {"temperature": 0, "num_ctx": self.num_ctx},
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-            },
+            json=body,
             timeout=self.timeout,
             retries=self.retries,
         )

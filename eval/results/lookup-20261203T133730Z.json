@@ -1,0 +1,32 @@
+{
+ "n": 12,
+ "modes": {
+  "bm25": {
+   "top1": 0.5,
+   "top5": 0.833
+  },
+  "dense": {
+   "top1": 0.583,
+   "top5": 0.917
+  },
+  "hybrid": {
+   "top1": 0.667,
+   "top5": 1.0
+  },
+  "hybrid_rerank": {
+   "top1": 0.833,
+   "top5": 1.0
+  }
+ },
+ "misses": {
+  "bm25": [
+   "Art. 17 GDPR",
+   "Article 6(1) of the AI Act"
+  ],
+  "dense": [
+   "NIS2 Article 23(4)"
+  ],
+  "hybrid": [],
+  "hybrid_rerank": []
+ }
+}
