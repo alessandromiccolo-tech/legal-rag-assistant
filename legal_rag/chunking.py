@@ -37,14 +37,21 @@ class Chunk:
         return {k: ("" if v is None else v) for k, v in d.items()}
 
     @property
+    def part(self) -> int | None:
+        """1-based part number when a long unit was split, else None."""
+        tail = self.chunk_id.rsplit(":", 1)[-1]
+        return int(tail) + 1 if tail.isdigit() and self.chunk_id.count(":") > 1 else None
+
+    @property
     def label(self) -> str:
-        """Human-readable reference such as 'GDPR Art. 17(1)'."""
+        """Human-readable reference such as 'GDPR Art. 17(1)' (with ', part 2' if split)."""
+        part = f", part {self.part}" if self.part else ""
         if self.unit_type == "recital":
-            return f"{self.act} Recital {self.article}"
+            return f"{self.act} Recital {self.article}{part}"
         if self.unit_type == "memo":
-            return f"{self.matter_id} memo: {self.title}"
+            return f"{self.matter_id} memo: {self.title}{part}"
         p = f"({self.paragraph})" if self.paragraph else ""
-        return f"{self.act} Art. {self.article}{p}"
+        return f"{self.act} Art. {self.article}{p}{part}"
 
 
 def _hash(*parts: str) -> str:

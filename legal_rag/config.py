@@ -26,6 +26,12 @@ class Settings(BaseSettings):
 
     rrf_k: int = 60
     top_k: int = 10
+    candidate_k: int = 50  # per-retriever depth that feeds fusion
+    rerank_top: int = 30  # how many fused candidates the reranker re-scores
+    embed_batch_size: int = 16
+    # Relevance thresholds per retrieval mode. Empty = disabled. They are calibrated on the
+    # eval set's unanswerable questions (M5); no value is guessed here.
+    thresholds: dict[str, float] = {}
 
 
 def get_settings() -> Settings:

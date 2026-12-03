@@ -127,3 +127,11 @@ def test_full_corpus_builds_with_unique_ids_and_bounded_size():
     assert all(len(c.body) <= MAX_CHARS + 50 or c.unit_type == "recital" for c in chunks)
     assert {c.matter_id for c in chunks} == {"public", "MATTER-001", "MATTER-002", "MATTER-003"}
     assert all(c.matter_id == "public" for c in chunks if c.unit_type != "memo")
+
+
+def test_label_distinguishes_parts_of_a_split_unit():
+    text = "\n".join(f"({i}) " + "w " * 300 for i in range(8))
+    cs = chunks_from_unit(Unit("GDPR", "article", "9", "t", "1", text, "009.001"))
+    assert len(cs) > 1
+    assert [c.label for c in cs] == [f"GDPR Art. 9(1), part {i}" for i in range(1, len(cs) + 1)]
+    assert len({c.chunk_id for c in cs}) == len(cs)

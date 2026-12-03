@@ -42,3 +42,27 @@ Each entry: the choice, the alternatives, why, and the trade-off.
 - **Alternatives:** real-looking documents without a banner (risky in a public repo).
 - **Why:** they exist only to demonstrate ethical walls, so each carries details (dates, amounts, names) that appear nowhere in EU law. A leak is then detectable by simple string matching in the eval.
 - **Trade-off:** every legal statement in a memo was checked against the parsed article text, but they are invented documents, not examples of real firm advice.
+
+## D8. Hybrid retrieval = BM25 + dense fused with Reciprocal Rank Fusion (k=60)
+- **Choice:** each retriever returns its top 50; RRF scores `sum 1/(60 + rank)`; the top k are kept.
+- **Alternatives:** weighted sum of normalised scores; dense only; a learned fusion.
+- **Why:** BM25 scores (0–40) and cosine similarities (0–1) live on different scales, so mixing them needs a tuned weight that would be fitted on a small eval set. RRF uses ranks only, has one parameter with a well-known default, and rewards a chunk that both retrievers like.
+- **Trade-off:** RRF throws away score magnitude, so its score cannot say "this is not relevant". That is why the threshold (D10) is not taken from the fused score.
+
+## D9. BM25 is built only over the chunks the user may see
+- **Choice:** the BM25 index is created per allowed-matter set (cached), not once globally with a filter on top.
+- **Alternatives:** one global BM25 and drop forbidden results afterwards.
+- **Why:** BM25 scores depend on corpus-wide statistics (document frequency). With a global index the scores of public chunks would be influenced by the text of restricted memos; in principle that is a side channel about documents the user must not know exist. Per-set indexes remove it. The corpus is small (2,692 chunks) so building one takes well under a second and is cached.
+- **Trade-off:** memory grows with the number of distinct access sets. Fine for four users, would need rethinking for thousands of matters. The dense side uses a metadata filter inside Chroma, which does not have this problem.
+
+## D10. The relevance threshold is per mode and applied to a comparable score
+- **Choice:** bm25 uses the raw BM25 score; dense and hybrid use the best cosine similarity (hybrid computes it for BM25-only hits too); hybrid+rerank uses the cross-encoder score. Thresholds are in `settings.thresholds`, empty by default (= off).
+- **Alternatives:** threshold on the RRF score (meaningless, see D8); one global number.
+- **Why:** each mode answers "is anything here actually relevant?" on a different scale, so one number cannot work. The values are calibrated in M5 on the unanswerable eval questions; until then nothing is filtered, and I do not guess numbers.
+- **Trade-off:** four thresholds to maintain, and they depend on the embedding model.
+
+## D11. bge-m3 in fp16 on the GPU, truncated at 512 tokens; the index remembers its embedder
+- **Choice:** `BAAI/bge-m3`, half precision on CUDA, `max_seq_length=512`. The Chroma collection stores the embedder name and refuses to be updated by a different one.
+- **Alternatives:** smaller English-only model; full 8192-token context.
+- **Why:** bge-m3 is the model the brief asks for. Chunks are at most about 2,000 characters (about 500 tokens), so 512 covers almost everything and keeps memory low on 8 GB. Mixing vectors from two models in one index silently ruins retrieval, so it fails loudly instead.
+- **Trade-off:** the few recitals longer than 512 tokens are truncated for embedding (BM25 still sees all of the text).
