@@ -137,3 +137,10 @@ Each entry: the choice, the alternatives, why, and the trade-off.
 - **Choice:** a leak is (a) a restricted chunk in the prompt sources, (b) a restricted chunk cited, or (c) a matter-specific term (client name, figure, person) in the answer text that the user did not write in the question. The terms are checked at start-up not to occur in any public chunk. Separately, `filter failures caught by post-check` counts chunks the retrieval filter let through and the second gate removed; these must also be 0 in normal operation, otherwise the first filter has a bug.
 - **Why:** it follows the brief ("retrieved, cited or mentioned"). The question-echo exception avoids counting a user's own words back to them.
 - **Trade-off:** term matching only catches mentions of facts I listed. A paraphrase of restricted content with none of those words would pass; the prompt never contains restricted text for such users, which is the stronger guarantee.
+
+## D24 – The UI never explains a refusal
+
+**Choice:** the Streamlit page shows the same "Not found in the documents you can access." message for every cause, and never displays the access-check drops (those go only to the audit log). The reranker is loaded the first time someone picks that mode.
+**Alternatives:** show "some results were hidden because of permissions" (friendlier, but tells the user a restricted document exists); load every model at start-up (simpler, but the reranker plus the LLM nearly fill the 8 GB card).
+**Why:** the brief says a user must not get even a hint about matters they cannot see. A hint is information.
+**Trade-off:** a user who is simply missing a document gets no help working out why; the first reranked question is slower.

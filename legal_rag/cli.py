@@ -144,5 +144,21 @@ def eval_cmd(
     run(mode, calibrate_only=calibrate, no_gen=no_generation, no_judge=no_judge)
 
 
+@app.command()
+def serve(port: int = typer.Option(8501, help="Port for the web UI")) -> None:
+    """Start the Streamlit web UI."""
+    import subprocess
+    import sys
+
+    from legal_rag.config import ROOT
+
+    app_file = ROOT / "app" / "streamlit_app.py"
+    raise typer.Exit(
+        subprocess.call(
+            [sys.executable, "-m", "streamlit", "run", str(app_file), "--server.port", str(port)]
+        )
+    )
+
+
 if __name__ == "__main__":
     app()
