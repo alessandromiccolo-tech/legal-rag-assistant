@@ -13,12 +13,9 @@ text. **Ethical walls**: a person on one client's matter must never see another 
 documents, not even a hint that they exist, so access control sits inside retrieval and is checked a
 second time before the model sees anything.
 
-> **Demo GIF:** _placeholder, to be recorded._ Suggested 30-second script:
-> 1. As `public_user`, ask *"Within how many hours must a controller notify a personal data breach?"*, open the `[1]` chip and show the exact GDPR Art. 33(1) text.
-> 2. Switch the retrieval mode to *BM25*, then *Hybrid + rerank*, ask again, and show how the sources change.
-> 3. As `assoc_acme`, ask *"What budget did Acme's CFO request for the AI Act compliance programme?"* and show the memo citation.
-> 4. Switch to `assoc_nordbank`, ask the same question, and show the plain "Not found" message.
-> 5. Show the latency panel.
+![Demo: a public question with a citation, then the same memo question as two different users](docs/demo/demo.gif)
+
+The demo shows, in order: `public_user` asks about breach notification and opens the `[1]` chip to read the exact GDPR Art. 33(1) text; `assoc_acme` asks about the Acme budget and gets the answer with a memo citation; `assoc_nordbank` asks the same question and gets the plain "Not found" message.
 
 ## Architecture
 
