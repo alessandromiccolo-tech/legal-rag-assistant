@@ -117,7 +117,7 @@ Other commands: `uv run legal-rag eval --mode all` (full evaluation), `uv run py
 
 - **English only, EU legislation only.** No case law, no national transposition laws, no other languages.
 - **Small evaluation set.** 40 answerable questions mean one question moves a rate by 2.5 points; differences of a few points between modes are noise.
-- **The judge is also the generator** (`qwen3:8b`), so scores probably favour its own style. A manual spot-check sheet is generated but I have not filled it in yet, so no number depends on it.
+- **The judge is also the generator** (`qwen3:8b`), so scores probably favour its own style. A spot-check sheet of 15 answers was reviewed by Claude Code (correctness only; it disagreed with the judge on 1), not by me, so it is not an independent human check.
 - **Thresholds are calibrated in-sample**; they need a held-out set before any real use.
 - **Cross-act questions are weak** (recall@5 0.55 at best), and one run confidently quoted the wrong AI Act fine.
 - **The citation validator cannot judge whether a citation supports its sentence.**
