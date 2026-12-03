@@ -1,0 +1,30 @@
+# secrets
+.env
+.env.*
+!.env.example
+# env / caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# data, models, indexes
+data/raw/
+data/index/
+*.safetensors
+*.bin
+*.gguf
+chroma/
+# logs
+logs/
+*.log
+audit*.jsonl
+# eval raw results are kept; only temp files ignored
+eval/results/*.tmp
+# tooling
+graphify-out/
+.claude/
+.vscode/
+.idea/
+CLAUDE_CODE_PROMPT*.md
